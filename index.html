@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ボンベ使用可能時間 計算機</title>
+  <style>
+    :root{
+      --bg:#f9f9f9; --card:#fff; --border:#dcdcdc; --text:#222; --muted:#666; --accent:#0b79d0;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif}
+    .container{max-width:720px;margin:0 auto;padding:16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+    h2{margin:0 0 12px;font-size:1.25rem}
+    .grid{display:grid;grid-template-columns:1fr;gap:10px}
+    @media(min-width:560px){.grid{grid-template-columns:repeat(2,1fr)}}
+    .field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
+    .field .label{display:flex;flex-direction:column;gap:2px}
+    .field .label span{color:var(--muted);font-size:.95rem}
+    .field .label small{color:var(--muted);font-size:.8rem}
+    input[type="number"]{width:170px;padding:10px 12px;font-size:1rem;border:1px solid var(--border);border-radius:8px;background:#fff}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    button{padding:12px 16px;font-size:1rem;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer;flex:1;min-width:140px}
+    .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .error{color:#b00020;margin-top:8px}
+    hr{border:none;border-top:1px solid var(--border);margin:12px 0}
+
+    .kv-list{display:grid;gap:8px;margin-top:8px}
+    .kv{display:flex;gap:12px;align-items:center;justify-content:space-between;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fff}
+    .kv .value{font-weight:800;font-size:1.2rem}
+    .subtle{color:var(--muted);font-size:.92rem}
+
+    /* パスワードゲート */
+    .gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:10}
+    .panel{max-width:320px;width:92%;background:#fff;padding:20px;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+    .panel h2{margin:0 0 8px;text-align:center}
+    .panel p{margin:0 0 12px;text-align:center;color:var(--muted)}
+    .panel input{width:100%;padding:12px;font-size:1rem;border:1px solid var(--border);border-radius:8px}
+    .panel button{margin-top:10px;width:100%}
+    #lockError{color:#b00020;text-align:center;margin-top:8px}
+  </style>
+</head>
+<body>
+  <!-- ロック -->
+  <div id="gate" class="gate">
+    <div class="panel">
+      <h2>アクセスコード</h2>
+      <p>パスワードを入力してください</p>
+      <input id="password" type="password" inputmode="numeric" placeholder="***" autocomplete="off" />
+      <button class="primary" id="enterBtn">開く</button>
+      <div id="lockError"></div>
+    </div>
+  </div>
+
+  <div class="container" id="app" style="display:none">
+    <div class="card">
+      <h2>ボンベ使用可能時間 計算機</h2>
+
+      <div class="grid" style="margin-top:8px;">
+        <div class="field">
+          <div class="label">
+            <span>P（現在圧力）</span>
+            <small>単位：0.1MPa（例：250 → 25.0MPa）</small>
+          </div>
+          <input id="p10" type="number" step="1" min="0" inputmode="numeric" placeholder="250">
+        </div>
+
+        <div class="field">
+          <div class="label">
+            <span>V（内容積）</span>
+            <small>単位：L（例：6.9）</small>
+          </div>
+          <input id="v" type="number" step="0.1" min="0" placeholder="6.9">
+        </div>
+
+        <div class="field">
+          <div class="label">
+            <span>Q（呼吸量）</span>
+            <small>単位：L/分（例：85）</small>
+          </div>
+          <input id="q" type="number" step="1" min="0" placeholder="85">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" onclick="calculate()">計算する</button>
+        <button onclick="resetInputs()">リセット</button>
+      </div>
+
+      <div id="result" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h2 style="font-size:1.1rem;margin:0 0 8px;">式</h2>
+      <div class="subtle">
+        Z（圧縮係数）は 0.9 固定<br>
+        （P × V × 0.9）×10 ÷ Q ＝ 活動可能時間（分）<br>
+        ※ P は「0.1MPa単位入力」（250→25.0MPa）
+      </div>
+    </div>
+  </div>
+
+<script>
+  const ACCESS_CODE = '079';
+  const Z_FIXED = 0.9;
+
+  const gate = document.getElementById('gate');
+  const app  = document.getElementById('app');
+  const pw   = document.getElementById('password');
+  const lockError = document.getElementById('lockError');
+
+  document.getElementById('enterBtn').addEventListener('click', unlock);
+  pw.addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+
+  function unlock(){
+    if(pw.value === ACCESS_CODE){
+      lockError.textContent = '';
+      gate.style.display = 'none';
+      app.style.display  = 'block';
+      pw.value = '';
+    }else{
+      lockError.textContent = 'コードが違います';
+    }
+  }
+
+  function calculate(){
+    const p10 = parseFloat(document.getElementById('p10').value);
+    const v   = parseFloat(document.getElementById('v').value);
+    const q   = parseFloat(document.getElementById('q').value);
+
+    if(!p10 || p10<=0) return showError('P（現在圧力）入力');
+    if(!v   || v<=0)   return showError('V（内容積）入力');
+    if(!q   || q<=0)   return showError('Q（呼吸量）入力');
+
+    const p = p10 / 10.0; // MPa
+
+    const usableLiters = (p * v * Z_FIXED) * 10;
+    const minutes = usableLiters / q;
+
+    document.getElementById('result').innerHTML = `
+      <div class="kv-list">
+        <div class="kv">
+          <div>活動可能時間</div>
+          <div class="value">${minutes.toFixed(1)} 分</div>
+        </div>
+      </div>
+      <hr>
+      <div class="subtle">
+        入力：P=${p10}(= ${p.toFixed(1)}MPa) / V=${v}L / Q=${q}L/分<br>
+        計算：（${p.toFixed(1)}×${v}×0.9）×10 ÷ ${q}
+      </div>
+    `;
+  }
+
+  function resetInputs(){
+    ['p10','v','q'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('result').innerHTML='';
+  }
+
+  function showError(msg){
+    document.getElementById('result').innerHTML = `<p class="error">${msg}</p>`;
+  }
+</script>
+</body>
+</html>
