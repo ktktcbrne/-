@@ -13,13 +13,25 @@
     .container{max-width:720px;margin:0 auto;padding:16px}
     .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
     h2{margin:0 0 12px;font-size:1.25rem}
+    h3{margin:16px 0 8px;font-size:1.05rem}
+
+    .tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .tabbtn{
+      padding:10px 12px;border:1px solid var(--border);border-radius:999px;background:#fff;cursor:pointer;
+      font-size:.95rem; color:var(--text)
+    }
+    .tabbtn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
     .grid{display:grid;grid-template-columns:1fr;gap:10px}
     @media(min-width:560px){.grid{grid-template-columns:repeat(2,1fr)}}
+
     .field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#fff}
     .field .label{display:flex;flex-direction:column;gap:2px}
     .field .label span{color:var(--muted);font-size:.95rem}
     .field .label small{color:var(--muted);font-size:.8rem}
+
     input[type="number"]{width:170px;padding:10px 12px;font-size:1rem;border:1px solid var(--border);border-radius:8px;background:#fff}
+
     .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
     button{padding:12px 16px;font-size:1rem;border:1px solid var(--border);border-radius:10px;background:#fff;cursor:pointer;flex:1;min-width:140px}
     .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -57,46 +69,101 @@
     <div class="card">
       <h2>ボンベ使用可能時間 計算機</h2>
 
-      <div class="grid" style="margin-top:8px;">
-        <div class="field">
-          <div class="label">
-            <span>P（現在圧力）</span>
-            <small>単位：0.1MPa（例：250 → 25.0MPa）</small>
-          </div>
-          <input id="p10" type="number" step="1" min="0" inputmode="numeric" placeholder="250">
-        </div>
-
-        <div class="field">
-          <div class="label">
-            <span>V（内容積）</span>
-            <small>単位：L（例：6.9）</small>
-          </div>
-          <input id="v" type="number" step="0.1" min="0" placeholder="6.9">
-        </div>
-
-        <div class="field">
-          <div class="label">
-            <span>Q（呼吸量）</span>
-            <small>単位：L/分（例：85）</small>
-          </div>
-          <input id="q" type="number" step="1" min="0" placeholder="85">
-        </div>
+      <div class="tabs">
+        <button class="tabbtn active" id="tabTime">残り時間</button>
+        <button class="tabbtn" id="tabQ">呼吸量 逆算</button>
       </div>
 
-      <div class="actions">
-        <button class="primary" onclick="calculate()">計算する</button>
-        <button onclick="resetInputs()">リセット</button>
+      <!-- ===== 残り時間モード ===== -->
+      <div id="timeMode">
+        <div class="grid" style="margin-top:8px;">
+          <div class="field">
+            <div class="label">
+              <span>P（現在圧力）</span>
+              <small>単位：0.1MPa（例：250 → 25.0MPa）</small>
+            </div>
+            <input id="p10" type="number" step="1" min="0" inputmode="numeric" placeholder="250">
+          </div>
+
+          <div class="field">
+            <div class="label">
+              <span>V（内容積）</span>
+              <small>単位：L（例：6.9）</small>
+            </div>
+            <input id="v" type="number" step="0.1" min="0" placeholder="6.9">
+          </div>
+
+          <div class="field">
+            <div class="label">
+              <span>Q（呼吸量）</span>
+              <small>単位：L/分（例：85）</small>
+            </div>
+            <input id="q" type="number" step="1" min="0" placeholder="85">
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" onclick="calcTime()">計算する</button>
+          <button onclick="resetTime()">リセット</button>
+        </div>
+
+        <div id="resultTime" style="margin-top:10px;"></div>
       </div>
 
-      <div id="result" style="margin-top:10px;"></div>
+      <!-- ===== 呼吸量 逆算モード ===== -->
+      <div id="qMode" style="display:none">
+        <h3>何分でどれだけ減ったか → 呼吸量を出す</h3>
+        <div class="grid" style="margin-top:8px;">
+          <div class="field">
+            <div class="label">
+              <span>Pstart（開始圧）</span>
+              <small>単位：0.1MPa（例：294 → 29.4MPa）</small>
+            </div>
+            <input id="ps10" type="number" step="1" min="0" inputmode="numeric" placeholder="294">
+          </div>
+
+          <div class="field">
+            <div class="label">
+              <span>Pend（終了圧）</span>
+              <small>単位：0.1MPa（例：250 → 25.0MPa）</small>
+            </div>
+            <input id="pe10" type="number" step="1" min="0" inputmode="numeric" placeholder="250">
+          </div>
+
+          <div class="field">
+            <div class="label">
+              <span>経過時間</span>
+              <small>単位：分（例：10）</small>
+            </div>
+            <input id="mins" type="number" step="0.1" min="0" placeholder="10">
+          </div>
+
+          <div class="field">
+            <div class="label">
+              <span>V（内容積）</span>
+              <small>単位：L（例：6.9）</small>
+            </div>
+            <input id="v2" type="number" step="0.1" min="0" placeholder="6.9">
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" onclick="calcQ()">計算する</button>
+          <button onclick="resetQ()">リセット</button>
+        </div>
+
+        <div id="resultQ" style="margin-top:10px;"></div>
+      </div>
+
     </div>
 
     <div class="card" style="margin-top:12px;">
       <h2 style="font-size:1.1rem;margin:0 0 8px;">式</h2>
       <div class="subtle">
         Z（圧縮係数）は 0.9 固定<br>
-        （P × V × 0.9）×10 ÷ Q ＝ 活動可能時間（分）<br>
-        ※ P は「0.1MPa単位入力」（250→25.0MPa）
+        残り時間： （P × V × 0.9）×10 ÷ Q<br>
+        逆算Q： （(Pstart−Pend) × V × 0.9）×10 ÷ 分数<br>
+        ※ 圧力は「0.1MPa単位入力」（250→25.0MPa）
       </div>
     </div>
   </div>
@@ -105,11 +172,11 @@
   const ACCESS_CODE = '079';
   const Z_FIXED = 0.9;
 
+  // ===== ロック =====
   const gate = document.getElementById('gate');
   const app  = document.getElementById('app');
   const pw   = document.getElementById('password');
   const lockError = document.getElementById('lockError');
-
   document.getElementById('enterBtn').addEventListener('click', unlock);
   pw.addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
 
@@ -124,21 +191,38 @@
     }
   }
 
-  function calculate(){
+  // ===== タブ =====
+  const tabTime = document.getElementById('tabTime');
+  const tabQ = document.getElementById('tabQ');
+  const timeMode = document.getElementById('timeMode');
+  const qMode = document.getElementById('qMode');
+
+  tabTime.addEventListener('click', ()=>{
+    tabTime.classList.add('active'); tabQ.classList.remove('active');
+    timeMode.style.display = 'block';
+    qMode.style.display = 'none';
+  });
+  tabQ.addEventListener('click', ()=>{
+    tabQ.classList.add('active'); tabTime.classList.remove('active');
+    qMode.style.display = 'block';
+    timeMode.style.display = 'none';
+  });
+
+  // ===== 残り時間 =====
+  function calcTime(){
     const p10 = parseFloat(document.getElementById('p10').value);
     const v   = parseFloat(document.getElementById('v').value);
     const q   = parseFloat(document.getElementById('q').value);
 
-    if(!p10 || p10<=0) return showError('P（現在圧力）入力');
-    if(!v   || v<=0)   return showError('V（内容積）入力');
-    if(!q   || q<=0)   return showError('Q（呼吸量）入力');
+    if(!p10 || p10<=0) return showError('resultTime','P（現在圧力）入力して');
+    if(!v   || v<=0)   return showError('resultTime','V（内容積）入力して');
+    if(!q   || q<=0)   return showError('resultTime','Q（呼吸量）入力して');
 
     const p = p10 / 10.0; // MPa
-
     const usableLiters = (p * v * Z_FIXED) * 10;
     const minutes = usableLiters / q;
 
-    document.getElementById('result').innerHTML = `
+    document.getElementById('resultTime').innerHTML = `
       <div class="kv-list">
         <div class="kv">
           <div>活動可能時間</div>
@@ -153,13 +237,53 @@
     `;
   }
 
-  function resetInputs(){
+  function resetTime(){
     ['p10','v','q'].forEach(id=>document.getElementById(id).value='');
-    document.getElementById('result').innerHTML='';
+    document.getElementById('resultTime').innerHTML='';
   }
 
-  function showError(msg){
-    document.getElementById('result').innerHTML = `<p class="error">${msg}</p>`;
+  // ===== 呼吸量 逆算 =====
+  function calcQ(){
+    const ps10 = parseFloat(document.getElementById('ps10').value);
+    const pe10 = parseFloat(document.getElementById('pe10').value);
+    const mins = parseFloat(document.getElementById('mins').value);
+    const v2   = parseFloat(document.getElementById('v2').value);
+
+    if(!ps10 || ps10<=0) return showError('resultQ','Pstart（開始圧）入力して');
+    if(!pe10 || pe10<=0) return showError('resultQ','Pend（終了圧）入力して');
+    if(!mins || mins<=0) return showError('resultQ','経過時間（分）入力して');
+    if(!v2   || v2<=0)   return showError('resultQ','V（内容積）入力して');
+
+    const ps = ps10 / 10.0; // MPa
+    const pe = pe10 / 10.0; // MPa
+    if(pe >= ps) return showError('resultQ','Pend（終了圧）がPstart（開始圧）以上やと逆算できん');
+
+    const deltaP = ps - pe; // MPa
+    const usedLiters = (deltaP * v2 * Z_FIXED) * 10; // L
+    const q = usedLiters / mins; // L/min
+
+    document.getElementById('resultQ').innerHTML = `
+      <div class="kv-list">
+        <div class="kv">
+          <div>推定 呼吸量</div>
+          <div class="value">${q.toFixed(1)} L/分</div>
+        </div>
+      </div>
+      <hr>
+      <div class="subtle">
+        入力：Pstart=${ps10}(= ${ps.toFixed(1)}MPa) / Pend=${pe10}(= ${pe.toFixed(1)}MPa) / 分=${mins} / V=${v2}L<br>
+        計算：（(${ps.toFixed(1)}−${pe.toFixed(1)})×${v2}×0.9）×10 ÷ ${mins}
+      </div>
+    `;
+  }
+
+  function resetQ(){
+    ['ps10','pe10','mins','v2'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('resultQ').innerHTML='';
+  }
+
+  function showError(targetId, msg){
+    document.getElementById(targetId).innerHTML = `<p class="error">${msg}</p>`;
   }
 </script>
 </body>
